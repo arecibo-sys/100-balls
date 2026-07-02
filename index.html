@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>100 Balls</title>
+<style>
+:root {
+  --beige: #d4c9a8;
+  --beige-light: #e8dfc8;
+  --beige-dark: #b8ad8a;
+  --black: #1a1a1a;
+  --gold: #c9a84c;
+  --gold-dim: #8a7330;
+  --teal: #4a7a9b;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--black);
+  overflow: hidden;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  cursor: crosshair;
+}
+
+canvas {
+  display: block;
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+}
+
+/* ─── UI Overlay ─── */
+.overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.title-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 28px;
+}
+
+.title-bar h1 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--beige);
+  text-transform: uppercase;
+}
+
+.title-bar .meta {
+  font-size: 11px;
+  color: var(--beige-dark);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* ─── Stats ─── */
+.stats {
+  position: fixed;
+  top: 60px;
+  right: 28px;
+  font-size: 11px;
+  color: var(--beige-dark);
+  font-family: monospace;
+  letter-spacing: 0.5px;
+  z-index: 10;
+  pointer-events: none;
+  text-align: right;
+  line-height: 1.8;
+}
+
+.stats .val { color: var(--gold); font-weight: 700; }
+
+/* ─── Controls ─── */
+.controls {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  background: rgba(26,26,26,0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--beige-dark);
+  border-radius: 10px;
+  padding: 8px;
+  pointer-events: auto;
+  z-index: 10;
+  transition: opacity 0.4s;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 90vw;
+}
+
+.controls.hidden { opacity: 0; pointer-events: none; }
+
+.ctrl-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--beige-dark);
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.ctrl-btn:hover {
+  color: var(--beige);
+  border-color: var(--beige-dark);
+}
+
+.ctrl-btn.active {
+  background: var(--beige);
+  color: var(--black);
+  border-color: var(--beige);
+}
+
+.ctrl-sep {
+  width: 1px;
+  background: var(--beige-dark);
+  opacity: 0.3;
+  margin: 4px 4px;
+}
+
+/* ─── Sliders ─── */
+.slider-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.slider-group label {
+  font-size: 10px;
+  color: var(--beige-dark);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.slider-group input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 80px;
+  height: 4px;
+  background: var(--beige-dark);
+  border-radius: 2px;
+  outline: none;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.slider-group input[type="range"]:hover { opacity: 1; }
+
+.slider-group input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--gold);
+  cursor: pointer;
+  border: none;
+}
+
+.slider-group input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--gold);
+  cursor: pointer;
+  border: none;
+}
+
+.slider-group .val-display {
+  font-size: 10px;
+  color: var(--gold);
+  font-family: monospace;
+  min-width: 28px;
+  text-align: right;
+}
+
+/* ─── Hint ─── */
+.hint {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--beige-dark);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.5;
+  z-index: 10;
+  pointer-events: none;
+  animation: fadeOut 4s ease-in 2s forwards;
+}
+
+@keyframes fadeOut { to { opacity: 0; } }
+
+/* ─── FPS counter ─── */
+.fps {
+  position: fixed;
+  top: 20px;
+  right: 28px;
+  font-size: 10px;
+  color: var(--beige-dark);
+  font-family: monospace;
+  letter-spacing: 0.5px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .controls { flex-wrap: wrap; justify-content: center; max-width: 90vw; }
+  .title-bar h1 { font-size: 14px; }
+  .slider-group { padding: 0 4px; }
+  .slider-group input[type="range"] { width: 60px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div class="overlay">
+  <div class="title-bar">
+    <h1>🎱 100 Balls</h1>
+    <span class="meta">Move cursor to attract · Click to burst · Drag to throw</span>
+  </div>
+</div>
+
+<div class="fps" id="fps">— fps</div>
+
+<div class="stats" id="stats">
+  Balls: <span class="val" id="ballCount">100</span><br>
+  Collisions/s: <span class="val" id="collRate">0</span><br>
+  Avg speed: <span class="val" id="avgSpeed">0.0</span>
+</div>
+
+<div class="hint">Move your mouse · Click to burst · Drag to throw balls</div>
+
+<div class="controls" id="controls">
+  <button class="ctrl-btn active" data-mode="gravity">Gravity</button>
+  <button class="ctrl-btn" data-mode="zero-g">Zero-G</button>
+  <button class="ctrl-btn" data-mode="orbit">Orbit</button>
+  <button class="ctrl-btn" data-mode="vortex">Vortex</button>
+  <div class="ctrl-sep"></div>
+  <button class="ctrl-btn" data-action="burst">Burst</button>
+  <button class="ctrl-btn" data-action="reset">Reset</button>
+  <div class="ctrl-sep"></div>
+  <div class="slider-group">
+    <label>Count</label>
+    <input type="range" id="countSlider" min="20" max="300" value="100" step="10">
+    <span class="val-display" id="countVal">100</span>
+  </div>
+  <div class="slider-group">
+    <label>Bounce</label>
+    <input type="range" id="bounceSlider" min="50" max="100" value="82" step="1">
+    <span class="val-display" id="bounceVal">0.82</span>
+  </div>
+  <div class="slider-group">
+    <label>Gravity</label>
+    <input type="range" id="gravitySlider" min="0" max="100" value="35" step="1">
+    <span class="val-display" id="gravityVal">0.35</span>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  100 BALLS — Advanced physics simulation
+//  Beige + black palette · Canvas2D · 2026
+// ═══════════════════════════════════════════════════════════════
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const fpsEl = document.getElementById('fps');
+const statsEl = document.getElementById('stats');
+const ballCountEl = document.getElementById('ballCount');
+const collRateEl = document.getElementById('collRate');
+const avgSpeedEl = document.getElementById('avgSpeed');
+
+let W, H, dpr;
+let balls = [];
+let mouse = { x: -9999, y: -9999, px: -9999, py: -9999, active: false, dragging: false };
+let mode = 'gravity';
+let burstWaves = [];
+let collisionCount = 0;
+let collTimestamp = Date.now();
+let collPerSec = 0;
+
+// ─── Config ───
+const config = {
+  count: 100,
+  restitution: 0.82,
+  gravity: 0.35,
+  airFriction: 0.999,
+  wallMargin: 0,
+  minRadius: 6,
+  maxRadius: 16,
+  maxSpeed: 18,
+};
+
+// ─── Palettes ───
+const BALL_COLORS = [
+  '#d4c9a8', '#c9a84c', '#e8dfc8', '#b8ad8a', '#8a7330',
+  '#c44a3a', '#4a7a9b', '#7a9b4a', '#9b4a7a', '#4a9b8a',
+  '#c9a84c', '#d4c9a8', '#e8dfc8', '#b8ad8a', '#8a7330',
+  '#c44a3a', '#4a7a9b', '#7a9b4a'
+];
+
+// ─── Resize ───
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(0, 0, W, H);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─── Ball class ───
+class Ball {
+  constructor(x, y, r, colorIdx) {
+    this.x = x;
+    this.y = y;
+    this.r = r;
+    this.vx = (Math.random() - 0.5) * 4;
+    this.vy = (Math.random() - 0.5) * 4;
+    this.mass = r * r;
+    this.colorIdx = colorIdx;
+    this.color = BALL_COLORS[colorIdx % BALL_COLORS.length];
+    this.glow = 0;
+    this.squash = 1;
+    this.squashAngle = 0;
+    this.trail = [];
+  }
+
+  update(dt) {
+    // Mode-specific forces
+    switch (mode) {
+      case 'gravity':
+        this.vy += config.gravity;
+        break;
+      case 'zero-g':
+        // No gravity — pure elastic bouncing
+        break;
+      case 'orbit':
+        // Gravity toward center
+        const cx = W / 2, cy = H / 2;
+        const dx = cx - this.x, dy = cy - this.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const force = 0.15;
+        this.vx += (dx / dist) * force;
+        this.vy += (dy / dist) * force;
+        break;
+      case 'vortex':
+        // Tangential force around center + slight inward pull
+        const vcx = W / 2, vcy = H / 2;
+        const vdx = this.x - vcx, vdy = this.y - vcy;
+        const vdist = Math.sqrt(vdx * vdx + vdy * vdy) || 1;
+        const tangentialForce = 0.08;
+        // Perpendicular direction (rotate 90°)
+        this.vx += (-vdy / vdist) * tangentialForce;
+        this.vy += (vdx / vdist) * tangentialForce;
+        // Slight inward pull
+        this.vx += (-vdx / vdist) * 0.02;
+        this.vy += (-vdy / vdist) * 0.02;
+        break;
+    }
+
+    // Mouse attraction (when not dragging)
+    if (mouse.active && !mouse.dragging) {
+      const mdx = mouse.x - this.x;
+      const mdy = mouse.y - this.y;
+      const mdist = Math.sqrt(mdx * mdx + mdy * mdy) || 1;
+      if (mdist < 200) {
+        const power = (1 - mdist / 200) * 0.3;
+        this.vx += (mdx / mdist) * power;
+        this.vy += (mdy / mdist) * power;
+      }
+    }
+
+    // Burst waves
+    for (const w of burstWaves) {
+      const bdx = this.x - w.x;
+      const bdy = this.y - w.y;
+      const bdist = Math.sqrt(bdx * bdx + bdy * bdy) || 1;
+      const ringDist = Math.abs(bdist - w.radius);
+      if (ringDist < 80) {
+        const power = (1 - ringDist / 80) * w.power;
+        this.vx += (bdx / bdist) * power;
+        this.vy += (bdy / bdist) * power;
+      }
+    }
+
+    // Air friction
+    this.vx *= config.airFriction;
+    this.vy *= config.airFriction;
+
+    // Speed cap
+    const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    if (speed > config.maxSpeed) {
+      this.vx = (this.vx / speed) * config.maxSpeed;
+      this.vy = (this.vy / speed) * config.maxSpeed;
+    }
+
+    // Update position
+    this.x += this.vx;
+    this.y += this.vy;
+
+    // Wall collisions
+    if (this.x - this.r < 0) {
+      this.x = this.r;
+      this.vx = -this.vx * config.restitution;
+      this.squash = 0.7;
+      this.squashAngle = 0;
+      this.glow = Math.min(1, Math.abs(this.vx) * 0.1);
+    }
+    if (this.x + this.r > W) {
+      this.x = W - this.r;
+      this.vx = -this.vx * config.restitution;
+      this.squash = 0.7;
+      this.squashAngle = 0;
+      this.glow = Math.min(1, Math.abs(this.vx) * 0.1);
+    }
+    if (this.y - this.r < 0) {
+      this.y = this.r;
+      this.vy = -this.vy * config.restitution;
+      this.squash = 0.7;
+      this.squashAngle = Math.PI / 2;
+      this.glow = Math.min(1, Math.abs(this.vy) * 0.1);
+    }
+    if (this.y + this.r > H) {
+      this.y = H - this.r;
+      this.vy = -this.vy * config.restitution;
+      this.squash = 0.7;
+      this.squashAngle = Math.PI / 2;
+      this.glow = Math.min(1, Math.abs(this.vy) * 0.1);
+      // Stop micro-bouncing
+      if (Math.abs(this.vy) < 0.5 && mode === 'gravity') this.vy = 0;
+    }
+
+    // Squash recovery
+    this.squash += (1 - this.squash) * 0.15;
+    this.glow *= 0.92;
+
+    // Trail (only for fast balls)
+    const newSpeed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    if (newSpeed > 3) {
+      this.trail.push({ x: this.x, y: this.y });
+      if (this.trail.length > 6) this.trail.shift();
+    } else {
+      if (this.trail.length > 0) this.trail.shift();
+    }
+  }
+
+  draw() {
+    // Trail
+    if (this.trail.length > 1) {
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = this.r * 0.5;
+      ctx.lineCap = 'round';
+    for (let i = 1; i < this.trail.length; i++) {
+        const a = (i / this.trail.length) * 0.3;
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.moveTo(this.trail[i - 1].x, this.trail[i - 1].y);
+        ctx.lineTo(this.trail[i].x, this.trail[i].y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Glow on impact
+    if (this.glow > 0.05) {
+      ctx.shadowBlur = this.r * 2 * this.glow;
+      ctx.shadowColor = this.color;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+
+    // Squash transform
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    if (this.squash < 0.99) {
+      ctx.rotate(this.squashAngle);
+      ctx.scale(this.squash, 2 - this.squash);
+      ctx.rotate(-this.squashAngle);
+    }
+
+    // Ball with gradient
+    const grad = ctx.createRadialGradient(-this.r * 0.3, -this.r * 0.3, 0, 0, 0, this.r);
+    grad.addColorStop(0, this.lightenColor(this.color, 40));
+    grad.addColorStop(0.7, this.color);
+    grad.addColorStop(1, this.darkenColor(this.color, 30));
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Highlight
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.beginPath();
+    ctx.arc(-this.r * 0.35, -this.r * 0.35, this.r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  lightenColor(hex, percent) {
+    const num = parseInt(hex.replace('#', ''), 16);
+    const r = Math.min(255, (num >> 16) + percent);
+    const g = Math.min(255, ((num >> 8) & 0x00FF) + percent);
+    const b = Math.min(255, (num & 0x0000FF) + percent);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  darkenColor(hex, percent) {
+    const num = parseInt(hex.replace('#', ''), 16);
+    const r = Math.max(0, (num >> 16) - percent);
+    const g = Math.max(0, ((num >> 8) & 0x00FF) - percent);
+    const b = Math.max(0, (num & 0x0000FF) - percent);
+    return `rgb(${r},${g},${b})`;
+  }
+}
+
+// ─── Ball-ball collision (O(n²) spatial, fine for ≤300) ───
+function resolveCollisions() {
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], b = balls[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const minDist = a.r + b.r;
+
+      if (dist < minDist && dist > 0) {
+        collisionCount++;
+
+        // Separate
+        const overlap = (minDist - dist) / 2;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+
+        // Elastic collision (mass-weighted)
+        const dvx = b.vx - a.vx;
+        const dvy = b.vy - a.vy;
+        const dotProduct = dvx * nx + dvy * ny;
+
+        if (dotProduct > 0) continue; // Moving apart
+
+        const totalMass = a.mass + b.mass;
+        const impulse = (2 * dotProduct) / totalMass;
+
+        a.vx += impulse * b.mass * nx * config.restitution;
+        a.vy += impulse * b.mass * ny * config.restitution;
+        b.vx -= impulse * a.mass * nx * config.restitution;
+        b.vy -= impulse * a.mass * ny * config.restitution;
+
+        // Squash on impact
+        const impactSpeed = Math.abs(dotProduct);
+        if (impactSpeed > 2) {
+          const sq = Math.max(0.6, 1 - impactSpeed * 0.03);
+          a.squash = sq; a.squashAngle = Math.atan2(ny, nx);
+          b.squash = sq; b.squashAngle = Math.atan2(ny, nx);
+          a.glow = Math.min(1, impactSpeed * 0.08);
+          b.glow = Math.min(1, impactSpeed * 0.08);
+        }
+      }
+    }
+  }
+}
+
+// ─── Init balls ───
+function initBalls(count) {
+  balls = [];
+  for (let i = 0; i < count; i++) {
+    const r = config.minRadius + Math.random() * (config.maxRadius - config.minRadius);
+    const x = r + Math.random() * (W - 2 * r);
+    const y = r + Math.random() * (H - 2 * r);
+    balls.push(new Ball(x, y, r, i));
+  }
+  ballCountEl.textContent = count;
+}
+
+// ─── Burst ───
+function addBurst(x, y, power = 8) {
+  burstWaves.push({ x, y, radius: 0, power, life: 50 });
+}
+
+// ─── Animate ───
+let lastTime = performance.now();
+let frameCount = 0;
+let fpsTime = 0;
+
+function animate(now) {
+  const dt = now - lastTime;
+  lastTime = now;
+  frameCount++;
+  fpsTime += dt;
+
+  // FPS
+  if (fpsTime > 500) {
+    fpsEl.textContent = Math.round(1000 / (fpsTime / frameCount)) + ' fps';
+    frameCount = 0;
+    fpsTime = 0;
+  }
+
+  // Collision rate
+  const nowSec = Date.now();
+  if (nowSec - collTimestamp > 1000) {
+    collPerSec = collisionCount;
+    collisionCount = 0;
+    collTimestamp = nowSec;
+    collRateEl.textContent = collPerSec;
+  }
+
+  // Trail fade
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(26,26,26,0.22)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Physics substeps (2 for stability at high speed)
+  const SUBSTEPS = 2;
+  for (let s = 0; s < SUBSTEPS; s++) {
+    for (const ball of balls) ball.update(dt / SUBSTEPS);
+    resolveCollisions();
+  }
+
+  // Draw balls
+  for (const ball of balls) ball.draw();
+
+  // Draw burst waves
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  for (let i = burstWaves.length - 1; i >= 0; i--) {
+    const w = burstWaves[i];
+    w.radius += 8;
+    w.power *= 0.95;
+    w.life--;
+    if (w.life <= 0) {
+      burstWaves.splice(i, 1);
+      continue;
+    }
+    ctx.strokeStyle = `rgba(201,168,76,${w.life / 50 * 0.5})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Draw mouse drag line
+  if (mouse.dragging) {
+    ctx.strokeStyle = 'rgba(212,201,168,0.3)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(mouse.px, mouse.py);
+    ctx.lineTo(mouse.x, mouse.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Avg speed
+  let totalSpeed = 0;
+  for (const b of balls) totalSpeed += Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+  avgSpeedEl.textContent = (totalSpeed / balls.length).toFixed(1);
+
+  requestAnimationFrame(animate);
+}
+
+// ─── Events ───
+canvas.addEventListener('mousemove', e => {
+  mouse.px = mouse.x;
+  mouse.py = mouse.y;
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+  mouse.active = true;
+});
+
+canvas.addEventListener('mouseleave', () => {
+  mouse.active = false;
+  mouse.dragging = false;
+});
+
+canvas.addEventListener('mousedown', e => {
+  mouse.dragging = true;
+  mouse.px = e.clientX;
+  mouse.py = e.clientY;
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+});
+
+canvas.addEventListener('mouseup', e => {
+  if (mouse.dragging) {
+    // Throw nearest ball toward drag direction
+    const dx = mouse.x - mouse.px;
+    const dy = mouse.y - mouse.py;
+    const power = Math.min(20, Math.sqrt(dx * dx + dy * dy) * 0.15);
+    if (power > 1) {
+      // Find closest ball to release point
+      let closest = null, minD = Infinity;
+      for (const b of balls) {
+        const d = Math.sqrt((b.x - e.clientX) ** 2 + (b.y - e.clientY) ** 2);
+        if (d < minD) { minD = d; closest = b; }
+      }
+      if (closest && minD < 100) {
+        const angle = Math.atan2(dy, dx);
+        closest.vx += Math.cos(angle) * power;
+        closest.vy += Math.sin(angle) * power;
+      }
+    }
+  }
+  mouse.dragging = false;
+});
+
+canvas.addEventListener('click', e => {
+  // Click (no drag) = burst
+  const dx = e.clientX - mouse.px;
+  const dy = e.clientY - mouse.py;
+  if (Math.sqrt(dx * dx + dy * dy) < 5) {
+    addBurst(e.clientX, e.clientY);
+  }
+});
+
+// Touch
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  mouse.px = mouse.x;
+  mouse.py = mouse.y;
+  mouse.x = t.clientX;
+  mouse.y = t.clientY;
+  mouse.active = true;
+}, { passive: false });
+
+canvas.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  mouse.x = t.clientX;
+  mouse.y = t.clientY;
+  mouse.px = t.clientX;
+  mouse.py = t.clientY;
+  mouse.active = true;
+  mouse.dragging = true;
+});
+
+canvas.addEventListener('touchend', e => {
+  if (mouse.dragging) {
+    const dx = mouse.x - mouse.px;
+    const dy = mouse.y - mouse.py;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 10) {
+      addBurst(mouse.x, mouse.y);
+    } else {
+      // Throw
+      const power = Math.min(20, dist * 0.15);
+      let closest = null, minD = Infinity;
+      for (const b of balls) {
+        const d = Math.sqrt((b.x - mouse.x) ** 2 + (b.y - mouse.y) ** 2);
+        if (d < minD) { minD = d; closest = b; }
+      }
+      if (closest && minD < 100) {
+        const angle = Math.atan2(dy, dx);
+        closest.vx += Math.cos(angle) * power;
+        closest.vy += Math.sin(angle) * power;
+      }
+    }
+  }
+  mouse.dragging = false;
+  mouse.active = false;
+});
+
+// ─── Controls ───
+document.querySelectorAll('.ctrl-btn[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ctrl-btn[data-mode]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    mode = btn.dataset.mode;
+  });
+});
+
+document.querySelector('[data-action="burst"]').addEventListener('click', () => {
+  addBurst(W / 2, H / 2, 12);
+});
+
+document.querySelector('[data-action="reset"]').addEventListener('click', () => {
+  initBalls(config.count);
+});
+
+// Sliders
+const countSlider = document.getElementById('countSlider');
+const countVal = document.getElementById('countVal');
+countSlider.addEventListener('input', e => {
+  config.count = parseInt(e.target.value);
+  countVal.textContent = config.count;
+  initBalls(config.count);
+});
+
+const bounceSlider = document.getElementById('bounceSlider');
+const bounceVal = document.getElementById('bounceVal');
+bounceSlider.addEventListener('input', e => {
+  config.restitution = parseInt(e.target.value) / 100;
+  bounceVal.textContent = config.restitution.toFixed(2);
+});
+
+const gravitySlider = document.getElementById('gravitySlider');
+const gravityVal = document.getElementById('gravityVal');
+gravitySlider.addEventListener('input', e => {
+  config.gravity = parseInt(e.target.value) / 100;
+  gravityVal.textContent = config.gravity.toFixed(2);
+});
+
+// Auto-hide controls
+let idleTimer;
+function showControls() {
+  document.getElementById('controls').classList.remove('hidden');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    document.getElementById('controls').classList.add('hidden');
+  }, 5000);
+}
+document.addEventListener('mousemove', showControls);
+document.addEventListener('touchstart', showControls);
+showControls();
+
+// ─── Start ───
+initBalls(config.count);
+ctx.fillStyle = '#1a1a1a';
+ctx.fillRect(0, 0, W, H);
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
